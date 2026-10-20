@@ -1080,7 +1080,18 @@ def create_app() -> Flask:
                 status=400,
             )
 
-        return jsonify({"ok": True, "events": find_lineage_by_actor(actor_address, parsed_limit)})
+        try:
+            validated_actor_address = validate_source_address(actor_address)
+            if not validated_actor_address:
+                raise ValueError("actor_address must be a valid Stellar G-address")
+        except ValueError:
+            return error_response(
+                code=VALIDATION_ERROR,
+                message="actor_address must be a valid Stellar G-address",
+                status=400,
+            )
+
+        return jsonify({"ok": True, "events": find_lineage_by_actor(validated_actor_address, parsed_limit)})
 
     @app.get("/api/lineage/<output_digest>")
     def lineage_by_output_digest(output_digest: str):
@@ -2486,6 +2497,8 @@ def video_tooling_ready() -> bool:
     try:
         from stego import _require
 
+import utils.transport
+import utils.session
         _require("ffmpeg")
         _require("ffprobe")
     except RuntimeError:
